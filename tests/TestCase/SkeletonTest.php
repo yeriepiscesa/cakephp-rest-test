@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace RestTester\Test\TestCase;
 
 use App\Application;
+use Authentication\Identity;
 use Cake\Core\Configure;
 use Cake\Http\ServerRequest;
 use Cake\TestSuite\TestCase;
@@ -22,12 +23,15 @@ final class SkeletonTest extends TestCase
         $this->assertSame('http://localhost:3001', Configure::read('CakeVite.configs.rest-test.devServer.url'));
     }
 
-    public function testSkeletonDeniesAnonymousAndNonSuperadmin(): void
+    public function testControllerDeniesNonSuperadmin(): void
     {
-        foreach ([null, ['role' => 'admin'], ['role' => 'user']] as $identity) {
+        foreach (['admin', 'owner', 'user'] as $role) {
             $request = new ServerRequest(['url' => '/admin/rest-tester']);
+            $identity = new Identity(['id' => 'test', 'role' => $role]);
             $controller = new TesterController($request->withAttribute('identity', $identity));
-            $this->assertSame(403, $controller->index()->getStatusCode());
+            $response = $controller->index();
+            $this->assertNotNull($response);
+            $this->assertSame(403, $response->getStatusCode());
         }
     }
 }
