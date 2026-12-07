@@ -11,7 +11,7 @@ $vite->script(['config' => 'rest-test']);
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>REST Tester</title>
+    <title>RESTful API Tester</title>
     <?= $this->fetch('css') ?>
 </head>
 <body>

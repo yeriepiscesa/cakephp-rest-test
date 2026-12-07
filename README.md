@@ -8,14 +8,17 @@ uses the host session. No database tables or migrations.
 existing login with a return URL; authenticated non-superadmins receive 403.
 BusinessUsers global superadmins can open the standalone React shell when
 `RestTester.enabled` is true (defaults to debug). An explicit false disables it
-in debug; production requires explicit true. No admin sidebar or request
-composer is included yet. The host must route this action to its controller
-before generic authorization redirects; this lab has a narrowly scoped bypass
-in `config/permissions.php`, with the controller enforcing the complete gate.
+in debug; production requires explicit true. There is no admin sidebar. The
+page composer sends browser `fetch` probes through `hostFetch`: relative URLs
+only, session cookies, and the bootstrap CSRF header. GET and DELETE send no
+body. The host must route this action to its controller before generic
+authorization redirects; this lab has a narrowly scoped bypass in
+`config/permissions.php`, with the controller enforcing the complete gate.
 
 Bootstrap exports only identity ID/display name, CSRF, locale, enable state,
 host URLs and optional `RestTester.appName` for `X-AppName`. It never exports the
 session or full user entity. `resources/js/bootstrap.ts` owns `hostFetch`.
+`resources/js/request.ts` merges the probe URL, headers, and JSON body.
 
 ## Host installation
 
@@ -69,5 +72,5 @@ exists; use the host level 8 configuration. HTTP tests use the dedicated local M
 `rest_tester_r02_disposable`, which must exist and be accessible to the configured
 test user. Tests verify its name, alias only test to default, run no migrations,
 and use session identities without creating users. The bootstrap remains free
-of the host Migrator. Run fetch checks after installing host assets with
-`node --test plugins/RestTester/tests/fetch.test.mjs`.
+of the host Migrator. Run fetch and composer checks after installing host assets with
+`node --test plugins/RestTester/tests/fetch.test.mjs plugins/RestTester/tests/composer.test.mjs`.

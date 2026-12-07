@@ -71,6 +71,20 @@ final class PageTest extends TestCase
         $this->assertResponseCode(403);
     }
 
+    public function testSuperadminGetsExistingJsonWithSession(): void
+    {
+        $this->session(['Auth' => [
+            'id' => '00000000-0000-0000-0000-000000000001',
+            'role' => 'superadmin',
+            'is_superuser' => true,
+        ]]);
+        $this->get('/api/business-users/v1/roles/enums.json');
+        $this->assertResponseOk();
+        $this->assertContentType('application/json');
+        $this->assertResponseContains('business_roles');
+        $this->assertResponseContains('user_roles');
+    }
+
     public function testExplicitEnableAndDevelopmentTags(): void
     {
         Configure::write('App.fullBaseUrl', 'http://localhost');
