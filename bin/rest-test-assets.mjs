@@ -45,6 +45,20 @@ function prepare(settings) {
     return workDir;
 }
 
+function needsInstall(workDir) {
+    if (!existsSync(path.join(workDir, 'node_modules'))) {
+        return true;
+    }
+    for (const file of ['package.json', 'package-lock.json']) {
+        const staged = path.join(workDir, file);
+        if (!existsSync(staged) || !readFileSync(staged).equals(readFileSync(path.join(pluginRoot, file)))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 function runNpm(args, workDir, settings) {
     const result = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, {
         cwd: workDir,
@@ -55,25 +69,32 @@ function runNpm(args, workDir, settings) {
     if (result.error) {
         throw result.error;
     }
-    process.exitCode = result.status ?? 1;
+    if ((result.status ?? 1) !== 0) {
+        process.exitCode = result.status ?? 1;
+        return false;
+    }
+
+    return true;
 }
 
 try {
-    if (!['prepare', 'install', 'build', 'dev'].includes(command)) {
-        throw new Error('Usage: node vendor/yeriepiscesa/cakephp-rest-test/bin/rest-test-assets.mjs prepare|install|build|dev (run from the CakePHP project root)');
+    if (!['prepare', 'install', 'build', 'dev', 'update'].includes(command)) {
+        throw new Error('Usage: node vendor/yeriepiscesa/cakephp-rest-test/bin/rest-test-assets.mjs prepare|install|build|dev|update (run from the CakePHP project root)');
     }
     if (!existsSync(path.join(hostRoot, 'config/paths.php'))) {
         throw new Error('Run this command from the CakePHP project root.');
     }
     const settings = config();
-    const workDir = prepare(settings);
-    if (command === 'install') {
-        runNpm(['ci'], workDir, settings);
-    } else if (command === 'build' || command === 'dev') {
+    const workDir = path.join(hostRoot, settings.workDirectory);
+    const shouldInstall = command === 'install' || (command === 'update' && needsInstall(workDir));
+    prepare(settings);
+    if (shouldInstall && !runNpm(['ci'], workDir, settings)) {
+        // npm ci failed; leave the staged workspace without a partial build.
+    } else if (command === 'build' || command === 'dev' || command === 'update') {
         if (!existsSync(path.join(workDir, 'node_modules'))) {
             throw new Error('Run the install command first to populate ' + path.join(workDir, 'node_modules'));
         }
-        runNpm(['run', command], workDir, settings);
+        runNpm(['run', command === 'dev' ? 'dev' : 'build'], workDir, settings);
     }
 } catch (error) {
     console.error(error.message);

@@ -31,20 +31,19 @@ The plugin adds only `CakeVite.configs.rest-test`.
 Run from the host root (Node 20.19+ or 22.12+):
 
 ```sh
-node plugins/RestTester/bin/rest-test-assets.mjs prepare
-node plugins/RestTester/bin/rest-test-assets.mjs install
-node plugins/RestTester/bin/rest-test-assets.mjs build
-node plugins/RestTester/bin/rest-test-assets.mjs dev
+node plugins/RestTester/bin/rest-test-assets.mjs update
 ```
 
 For Composer installations replace `plugins/RestTester` with
-`vendor/yeriepiscesa/cakephp-rest-test`. `prepare` copies the package, lockfile,
-TypeScript/Vite configuration and resources into `resources/cakephp-rest-test/`.
-`install` prepares and runs `npm ci`; build/dev prepare and require installed
-node_modules. Edit plugin resources, then rerun prepare/build/dev to refresh
-staging. Production output: `webroot/cakephp-rest-test/.vite/manifest.json`.
-Ignore both generated host directories. These commands replace staged resources
-and build output; never store source files there.
+`vendor/yeriepiscesa/cakephp-rest-test`. After plugin asset changes, `update` is
+the only command to run. It copies the package, lockfile, TypeScript/Vite
+configuration and resources into `resources/cakephp-rest-test/`, runs `npm ci`
+when `node_modules` is missing or `package.json` / `package-lock.json` changed,
+then builds. Production output: `webroot/cakephp-rest-test/.vite/manifest.json`.
+`prepare`, `install`, `build`, and `dev` remain available. `dev` starts the dev
+server and still requires an earlier `update` or `install`. Ignore both generated
+host directories. These commands replace staged resources and build output;
+never store source files there.
 
 Optionally copy `config/rest_test_assets.json` into the host config directory.
 Default dev origin is `http://localhost:3001` with strict port checking,
