@@ -1,0 +1,26 @@
+{
+    "name": "yeriepiscesa/cakephp-rest-test",
+    "description": "Standalone session-based REST tester for CakePHP",
+    "type": "cakephp-plugin",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.4",
+        "cakephp/cakephp": "^5.4",
+        "cakedc/users": "^16.0",
+        "josbeir/cakephp-vite": "^0.1.2",
+        "yeriepiscesa/cakephp-business-users": "@dev"
+    },
+    "autoload": {
+        "psr-4": {
+            "RestTester\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "RestTester\\Test\\": "tests/"
+        }
+    },
+    "extra": {
+        "installer-name": "RestTester"
+    }
+}

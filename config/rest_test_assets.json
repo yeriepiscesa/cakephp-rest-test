@@ -1,0 +1,5 @@
+{
+  "workDirectory": "resources/cakephp-rest-test",
+  "buildDirectory": "webroot/cakephp-rest-test",
+  "devServerUrl": "http://localhost:3001"
+}
