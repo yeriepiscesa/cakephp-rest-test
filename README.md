@@ -4,9 +4,18 @@ Standalone CakePHP 5.4 REST tester skeleton; PHP >=8.4, CakeDC Users 16,
 BusinessUsers and CakeVite are required. This repository owns its assets and
 uses the host session. No database tables or migrations.
 
-The R01 route `GET /admin/rest-tester` (name `restTester`) returns 403 for all
-callers until R02 adds the superadmin gate and standalone layout. No admin
-layout, second login, proxy, or API token is provided.
+`GET /admin/rest-tester` uses the host session. Anonymous callers follow the
+existing login with a return URL; authenticated non-superadmins receive 403.
+BusinessUsers global superadmins can open the standalone React shell when
+`RestTester.enabled` is true (defaults to debug). An explicit false disables it
+in debug; production requires explicit true. No admin sidebar or request
+composer is included yet. The host must route this action to its controller
+before generic authorization redirects; this lab has a narrowly scoped bypass
+in `config/permissions.php`, with the controller enforcing the complete gate.
+
+Bootstrap exports only identity ID/display name, CSRF, locale, enable state,
+host URLs and optional `RestTester.appName` for `X-AppName`. It never exports the
+session or full user entity. `resources/js/bootstrap.ts` owns `hostFetch`.
 
 ## Host installation
 
@@ -40,7 +49,7 @@ and build output; never store source files there.
 Optionally copy `config/rest_test_assets.json` into the host config directory.
 Default dev origin is `http://localhost:3001` with strict port checking,
 independent of Uikit 3000. Work/build paths must remain under resources/webroot.
-CakeVite uses key `rest-test` and entry `resources/js/app.tsx`. R02 will render
+CakeVite uses key `rest-test` and entry `resources/js/app.tsx`. The standalone layout renders
 its script and CSS tags; no React refresh plugin/preamble is needed by this
 minimal Vite JSX build (reload the browser after edits).
 
@@ -57,5 +66,9 @@ ddev exec vendor/bin/phpstan analyse -c phpstan.neon plugins/RestTester/src plug
 
 The test bootstrap loads host configuration without the host Migrator or test
 DB aliases. Skeleton tests are database-free. No plugin PHPStan configuration
-exists; use the host level 8 configuration. Host-backed HTTP authorization and
-responsive/keyboard checks start in R02.
+exists; use the host level 8 configuration. HTTP tests use the dedicated local MariaDB schema
+`rest_tester_r02_disposable`, which must exist and be accessible to the configured
+test user. Tests verify its name, alias only test to default, run no migrations,
+and use session identities without creating users. The bootstrap remains free
+of the host Migrator. Run fetch checks after installing host assets with
+`node --test plugins/RestTester/tests/fetch.test.mjs`.
