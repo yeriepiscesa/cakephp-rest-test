@@ -24,5 +24,5 @@ export function hostFetch(path: string, options: RequestInit = {}): Promise<Resp
     }
     const headers = applySessionHeaders(new Headers(options.headers));
 
-    return fetch(path, { ...options, credentials: 'same-origin', headers });
+    return fetch(path, { ...options, mode: 'same-origin', credentials: 'same-origin', headers });
 }

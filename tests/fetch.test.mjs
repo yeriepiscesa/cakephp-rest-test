@@ -13,8 +13,9 @@ const { hostFetch } = await import(`data:text/javascript;base64,${Buffer.from(co
 
 test('host fetch keeps cookies and bootstrap headers and rejects external URLs', async () => {
     globalThis.fetch = async (path, options) => ({ path, options });
-    const { options } = await hostFetch('/api/example', { credentials: 'omit', method: 'POST' });
+    const { options } = await hostFetch('/api/example', { credentials: 'omit', mode: 'cors', method: 'POST' });
     assert.equal(options.credentials, 'same-origin');
+    assert.equal(options.mode, 'same-origin');
     assert.equal(options.headers.get('X-CSRF-Token'), 'token');
     assert.equal(options.headers.get('X-AppName'), 'lab');
     for (const path of ['https://example.com', '//example.com', '/\\example.com', 'javascript:alert(1)', '/\n/example.com']) {

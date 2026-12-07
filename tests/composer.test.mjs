@@ -87,7 +87,7 @@ test('GET and DELETE omit bodies and invalid JSON is not fetched', async () => {
     assert.equal(calls, 2);
 });
 
-test('superadmin GET uses session cookies and mutations send the CSRF header', async () => {
+test('fetch uses same-origin credentials and mutations send the CSRF header', async () => {
     const seen = [];
     globalThis.fetch = async (path, options) => {
         seen.push({ path, options });
@@ -103,7 +103,7 @@ test('superadmin GET uses session cookies and mutations send the CSRF header', a
     assert.equal(seen[0].options.credentials, 'same-origin');
     assert.equal(seen[0].options.headers.get('Cookie'), null);
     assert.equal(seen[0].path, endpoint);
-    for (const method of ['POST', 'PUT', 'PATCH']) {
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
         const mutation = prepareProbe({
             method, url: endpoint, query: [], headers: [], payload: '{"ok":true}',
         });

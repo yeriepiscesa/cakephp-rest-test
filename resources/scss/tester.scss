@@ -132,7 +132,6 @@ body {
     padding: 8px 10px;
     border: 1px solid $field-border;
     border-radius: 4px;
-    outline: none;
     background: #fff;
     font: inherit;
 }
@@ -257,6 +256,10 @@ body {
     border-radius: 4px;
     background: #fff;
 
+    &:focus-within {
+        outline: 2px solid $ink;
+    }
+
     textarea {
         min-height: 132px;
         padding: 8px 10px;
@@ -319,16 +322,27 @@ body {
     code {
         white-space: normal;
     }
+}
 
-    &.is-full {
-        position: fixed;
-        z-index: 20;
-        inset: 16px;
-        margin: 0;
-        padding: 18px;
-        overflow: auto;
-        background: #fff;
-        box-shadow: 0 12px 48px rgba(0, 0, 0, 0.18);
+.rt-fullscreen {
+    @extend %quiet-button;
+    float: right;
+    margin: 0 0 6px 10px;
+    padding: 6px 10px;
+}
+
+.rt-inspector-dialog {
+    width: calc(100% - 24px);
+    height: calc(100% - 24px);
+    max-width: none;
+    max-height: none;
+    padding: clamp(12px, 2vw, 24px);
+    border: 1px solid $line;
+    border-radius: 6px;
+    color: inherit;
+
+    &::backdrop {
+        background: rgba(0, 0, 0, 0.35);
     }
 }
 
@@ -365,6 +379,11 @@ body {
         border-radius: 4px;
         color: #333;
     }
+
+    button:disabled {
+        opacity: 0.55;
+        cursor: default;
+    }
 }
 
 .rt-status-line {
@@ -393,10 +412,9 @@ body {
 }
 
 .rt-body {
-    position: relative;
     margin: 0;
-    padding: 12px 36px 16px 8px;
-    overflow: visible;
+    padding: 12px;
+    overflow-wrap: anywhere;
     border-radius: 4px;
     background: #f4f5f7;
     font: 13px/1.55 $mono;
@@ -454,14 +472,16 @@ body {
     color: #888;
 }
 
-.rt-copy {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    border: 0;
-    background: transparent;
-    color: #777;
-    cursor: pointer;
+.rt-copy-feedback {
+    font-size: 13px;
+}
+
+.rt-html-preview {
+    display: block;
+    width: 100%;
+    height: 55vh;
+    border: 1px solid $field-border;
+    border-radius: 4px;
 }
 
 .rt-history-head {

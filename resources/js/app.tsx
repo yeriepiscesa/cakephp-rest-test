@@ -1,23 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import UIkit from 'uikit';
 import { applySessionHeaders, bootstrap, hostFetch } from './bootstrap';
-import { JsonView } from './json-view';
-import { idempotencyKey, prepareProbe, type FieldRow } from './request';
+import { Inspector, formatSize, statusLabel, type SentProbe } from './inspector';
+import { METHODS, idempotencyKey, prepareProbe, type FieldRow } from './request';
 import 'uikit/dist/css/uikit.min.css';
 import '../scss/tester.scss';
-
-interface SentProbe {
-    id: number;
-    method: string;
-    url: string;
-    headers: Array<{ name: string; value: string }>;
-    status: number;
-    body: string;
-    durationMs: number;
-    size: number;
-    at: string;
-}
 
 function emptyRow(): FieldRow {
     return { name: '', value: '', enabled: true };
@@ -36,19 +24,8 @@ function Composer() {
     const [history, setHistory] = useState<SentProbe[]>([]);
     const [panel, setPanel] = useState<'response' | 'request'>('response');
     const [side, setSide] = useState<'history' | 'cases' | 'debug'>('history');
-    const [full, setFull] = useState(false);
     const nextId = useRef(1);
     const bodyless = method === 'GET' || method === 'DELETE';
-
-    useEffect(() => {
-        if (!full) return undefined;
-        const onKey = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') setFull(false);
-        };
-        document.addEventListener('keydown', onKey);
-
-        return () => document.removeEventListener('keydown', onKey);
-    }, [full]);
 
     async function onSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -76,7 +53,9 @@ function Composer() {
                 method: prepared.method,
                 url: prepared.path,
                 headers: recorded,
+                requestBody: typeof prepared.init.body === 'string' ? prepared.init.body : '',
                 status: response.status,
+                contentType: response.headers.get('Content-Type') ?? '',
                 body,
                 durationMs: Math.round(performance.now() - started),
                 size: new TextEncoder().encode(body).length,
@@ -96,16 +75,9 @@ function Composer() {
 
     function notify(message: string) {
         setAlert(message);
-        UIkit.notification({ message, status: 'danger', timeout: 5000, pos: 'bottom-right' });
-    }
-
-    async function copyBody() {
-        if (!sent) return;
-        try {
-            await navigator.clipboard.writeText(displayBody(sent.body));
-        } catch {
-            notify('Could not copy the response.');
-        }
+        const text = document.createElement('span');
+        text.textContent = message;
+        UIkit.notification({ message: text.innerHTML, status: 'danger', timeout: 5000, pos: 'bottom-right' });
     }
 
     return (
@@ -130,7 +102,7 @@ function Composer() {
                             <label className="rt-label" htmlFor="rest-tester-method">HTTP Method</label>
                             <select id="rest-tester-method" className="rt-field" value={method}
                                 onChange={(event) => setMethod(event.target.value)}>
-                                {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((item) =>
+                                {METHODS.map((item) =>
                                     <option key={item}>{item}</option>)}
                             </select>
                         </div>
@@ -169,36 +141,7 @@ function Composer() {
                     <button id="rest-tester-send" className="rt-send" disabled={sending}>
                         {sending ? 'SENDING…' : 'SEND REQUEST'}
                     </button>
-                    <section className={full ? 'rt-result is-full' : 'rt-result'} aria-label="Result">
-                        <div className="rt-tabs" role="tablist">
-                            <button type="button" role="tab" aria-selected={panel === 'response'}
-                                className={panel === 'response' ? 'is-active' : undefined}
-                                onClick={() => setPanel('response')}>RESPONSE</button>
-                            <button type="button" role="tab" aria-selected={panel === 'request'}
-                                className={panel === 'request' ? 'is-active' : undefined}
-                                onClick={() => setPanel('request')}>REQUEST</button>
-                            <button type="button" className="rt-ghost" onClick={() => setFull((open) => !open)}>
-                                {full ? 'CLOSE' : 'FULLSCREEN'}
-                            </button>
-                        </div>
-                        {sent ? <>
-                            <p className="rt-status-line" id="rest-tester-status">
-                                <span className={sent.status < 400 ? 'rt-status is-ok' : 'rt-status is-bad'}>
-                                    {statusLabel(sent.status)}
-                                </span>
-                                <span>{sent.durationMs} ms · {formatSize(sent.size)}</span>
-                            </p>
-                            {panel === 'response' ? <div className="rt-body" id="rest-tester-body">
-                                <JsonView text={sent.body} />
-                                <button type="button" className="rt-copy" onClick={() => void copyBody()}
-                                    aria-label="Copy response">Copy</button>
-                            </div> : <div id="rest-tester-request">
-                                <p><code>{sent.method} {sent.url}</code></p>
-                                <pre className="rt-body">{sent.headers.map((header) =>
-                                    `${header.name}: ${header.value}`).join('\n')}</pre>
-                            </div>}
-                        </> : <p className="rt-empty">No request sent.</p>}
-                    </section>
+                    <Inspector sent={sent} panel={panel} onPanelChange={setPanel} />
                 </form>
                 <aside aria-label="History">
                     <div className="rt-tabs" role="tablist">
@@ -315,40 +258,9 @@ function Rows({ legend, rows, onChange, addLabel, placeholders, children }: {
 }
 
 function withIdempotencyKey(rows: FieldRow[], key: string): FieldRow[] {
-    let used = false;
-    const next = rows.map((row) => {
-        if (row.name.toLowerCase() !== 'idempotency-key') return row;
-        if (used) return { ...row, enabled: false };
-        used = true;
+    const next = rows.filter((row) => row.name.trim().toLowerCase() !== 'idempotency-key');
 
-        return { name: 'Idempotency-Key', value: key, enabled: true };
-    });
-
-    return used ? next : [...next, { name: 'Idempotency-Key', value: key, enabled: true }];
-}
-
-function displayBody(body: string): string {
-    try {
-        return JSON.stringify(JSON.parse(body), null, 2);
-    } catch {
-        return body;
-    }
-}
-
-function statusLabel(status: number): string {
-    const names: Record<number, string> = {
-        200: '200 OK', 201: '201 Created', 204: '204 No Content', 400: '400 Bad Request',
-        401: '401 Unauthorized', 403: '403 Forbidden', 404: '404 Not Found', 422: '422 Unprocessable',
-        500: '500 Server Error',
-    };
-
-    return names[status] ?? String(status);
-}
-
-function formatSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-
-    return `${(bytes / 1024).toFixed(1)} KB`;
+    return [...next, { name: 'Idempotency-Key', value: key, enabled: true }];
 }
 
 const root = document.getElementById('rest-tester');
