@@ -1,76 +1,99 @@
 # RestTester
 
-Standalone CakePHP 5.4 REST tester skeleton; PHP >=8.4, CakeDC Users 16,
-BusinessUsers and CakeVite are required. This repository owns its assets and
-uses the host session. No database tables or migrations.
-
-`GET /admin/rest-tester` uses the host session. Anonymous callers follow the
-existing login with a return URL; authenticated non-superadmins receive 403.
-BusinessUsers global superadmins can open the standalone React shell when
-`RestTester.enabled` is true (defaults to debug). An explicit false disables it
-in debug; production requires explicit true. There is no admin sidebar. The
-page composer sends browser `fetch` probes through `hostFetch`: relative URLs
-only, session cookies, and the bootstrap CSRF header. GET and DELETE send no
-body. The host must route this action to its controller before generic
-authorization redirects; this lab has a narrowly scoped bypass in
-`config/permissions.php`, with the controller enforcing the complete gate.
-
-Bootstrap exports only identity ID/display name, CSRF, locale, enable state,
-host URLs and optional `RestTester.appName` for `X-AppName`. It never exports the
-session or full user entity. `resources/js/bootstrap.ts` owns `hostFetch`.
-`resources/js/request.ts` merges the probe URL, headers, and JSON body.
+RestTester is a standalone REST request composer and response inspector for
+CakePHP 5.4. It requires PHP 8.4 or later, CakeDC Users 16, BusinessUsers and
+CakeVite. The browser stores request history and saved cases locally.
 
 ## Host installation
 
-Install with Composer using a local path repository for this checkout and
-resolvable BusinessUsers/CrudConnect packages. In this lab, explicit PSR-4
-mappings and path repositories follow the existing local-plugin convention;
-run `ddev exec composer dump-autoload --no-scripts` after changing mappings.
-Load `RestTester` after `CakeVite` and `BusinessUsers` in `config/plugins.php`.
-The plugin adds only `CakeVite.configs.rest-test`.
+In this lab, initialize the RestTester submodule and regenerate the host
+Composer autoloader from the project root.
+
+```sh
+git submodule update --init plugins/RestTester
+ddev exec composer dump-autoload --no-scripts
+```
+
+Other hosts can install `yeriepiscesa/cakephp-rest-test` through Composer with
+the checkout configured as a path repository and the BusinessUsers dependency
+resolvable. Load `RestTester` after `CakeVite` and `BusinessUsers` in
+`config/plugins.php`. Build the assets before opening the page.
+
+## Access and host session
+
+`GET /admin/rest-tester` is available to BusinessUsers global superadmins
+when enabled. Anonymous visitors follow the host login with a return URL.
+Signed-in users without global superadmin access receive HTTP 403. The lab's
+`config/permissions.php` passes only the tester action through to its
+controller so the controller can enforce this gate before a generic
+authorization redirect.
+
+The feature follows the host's `debug` setting by default. Set
+`'RestTester' => ['enabled' => false]` in host configuration to disable it
+in debug. In production it is disabled by default and requires an explicit
+`enabled` value of `true`.
+
+The current host identity appears as a read-only label. The browser sends
+probes to root-relative, same-origin URLs with the current session cookies
+and the host's bootstrap token in `X-CSRF-Token`. Set `RestTester.appName`
+in host configuration to include `X-AppName`. GET and DELETE send no body.
+The host still applies its own API authorization to each probe.
+
+History and saved cases use localStorage keyed to the host identity and share
+the same redaction rules as the JSON export. Redaction covers recognized secret
+fields and patterns in headers, query values and JSON bodies. Opaque bodies
+are omitted from the library. The live inspector and its copy controls expose
+the original request and response.
+
+The host locale flow controls the English (`en_US`) and Indonesian
+(`id_ID`) UI. Missing translations fall back to the English source strings.
+In debug mode with DebugKit loaded, the tester can link to the latest probe's
+existing DebugKit request record when the response provides a valid request ID.
+The host controls access to that record.
 
 ## Assets
 
-Run from the host root (Node 20.19+ or 22.12+):
+Run from the host root with Node 20.19+ or 22.12+.
 
 ```sh
 node plugins/RestTester/bin/rest-test-assets.mjs update
 ```
 
-For Composer installations replace `plugins/RestTester` with
-`vendor/yeriepiscesa/cakephp-rest-test`. After plugin asset changes, `update` is
-the only command to run. It copies the package, lockfile, TypeScript/Vite
-configuration and resources into `resources/cakephp-rest-test/`, runs `npm ci`
-when `node_modules` is missing or `package.json` / `package-lock.json` changed,
-then builds. Production output: `webroot/cakephp-rest-test/.vite/manifest.json`.
+For an installation under `vendor/`, use
+`vendor/yeriepiscesa/cakephp-rest-test/bin/rest-test-assets.mjs`.
+Run `update` after plugin asset changes. It copies the package, lockfile,
+TypeScript/Vite configuration and resources into `resources/cakephp-rest-test/`.
+It runs `npm ci` when `node_modules` is missing or a package manifest or lockfile
+changed, then builds the production manifest at
+`webroot/cakephp-rest-test/.vite/manifest.json`.
 `prepare`, `install`, `build`, and `dev` remain available. `dev` starts the dev
 server and still requires an earlier `update` or `install`. Ignore both generated
-host directories. These commands replace staged resources and build output;
-never store source files there.
+host directories. Keep source files in the plugin checkout because the asset
+commands replace staged resources and build output.
+
+```sh
+node plugins/RestTester/bin/rest-test-assets.mjs dev
+```
 
 Optionally copy `config/rest_test_assets.json` into the host config directory.
 Default dev origin is `http://localhost:3001` with strict port checking,
 independent of Uikit 3000. Work/build paths must remain under resources/webroot.
-CakeVite uses key `rest-test` and entry `resources/js/app.tsx`. The standalone layout renders
-its script and CSS tags; no React refresh plugin/preamble is needed by this
-minimal Vite JSX build (reload the browser after edits).
-
-Gettext domain `rest_tester` has `en_US` and `id_ID` catalogs; reuse the host
-locale middleware. React translations and visible UI belong to later phases.
+CakeVite uses key `rest-test` and entry `resources/js/app.tsx`. The standalone
+layout renders its own script and CSS tags. UIkit comes from RestTester's npm
+build. Reload the browser after editing JSX in dev mode.
 
 ## Verification in this lab
 
 ```sh
 ddev exec vendor/bin/phpunit -c plugins/RestTester/phpunit.xml.dist
-node --test plugins/RestTester/tests/assets.test.mjs
-ddev exec vendor/bin/phpstan analyse -c phpstan.neon plugins/RestTester/src plugins/RestTester/config plugins/RestTester/tests
+node --test plugins/RestTester/tests/*.test.mjs
+ddev exec composer cs-check plugins/RestTester/src plugins/RestTester/config plugins/RestTester/templates plugins/RestTester/tests config/permissions.php
+ddev exec vendor/bin/phpstan analyse -c phpstan.neon --no-progress plugins/RestTester/src plugins/RestTester/config plugins/RestTester/templates plugins/RestTester/tests config/permissions.php
 ```
 
-The test bootstrap loads host configuration without the host Migrator or test
-DB aliases. Skeleton tests are database-free. No plugin PHPStan configuration
-exists; use the host level 8 configuration. HTTP tests use the dedicated local MariaDB schema
-`rest_tester_r02_disposable`, which must exist and be accessible to the configured
-test user. Tests verify its name, alias only test to default, run no migrations,
-and use session identities without creating users. The bootstrap remains free
-of the host Migrator. Run fetch and composer checks after installing host assets with
-`node --test plugins/RestTester/tests/fetch.test.mjs plugins/RestTester/tests/composer.test.mjs`.
+Run the asset update before the suites. PHPStan uses the host's level 8
+configuration. The HTTP tests require the dedicated local MariaDB schema
+`rest_tester_r02_disposable` to exist and be accessible to the configured test
+user. They alias the test connection to the default, verify the schema name
+and use session identities without creating users. The plugin test bootstrap
+loads host configuration without running the host Migrator.
