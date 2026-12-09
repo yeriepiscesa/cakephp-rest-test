@@ -31,6 +31,14 @@ body {
     }
 }
 
+.uk-notification {
+    pointer-events: none;
+
+    .uk-notification-close {
+        pointer-events: auto;
+    }
+}
+
 .rt-top {
     display: flex;
     flex-wrap: wrap;
@@ -226,6 +234,11 @@ body {
     font-weight: 700;
     letter-spacing: 0.03em;
     cursor: pointer;
+
+    &:disabled {
+        opacity: 0.55;
+        cursor: default;
+    }
 }
 
 .rt-key {
@@ -505,6 +518,12 @@ body {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px;
     align-items: start;
+    overflow-wrap: anywhere;
+
+    @media (max-width: $breakpoint) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
 
     strong {
         display: block;

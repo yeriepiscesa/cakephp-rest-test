@@ -1,8 +1,14 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import UIkit from 'uikit';
 import { applySessionHeaders, bootstrap, hostFetch } from './bootstrap';
-import { Inspector, formatSize, statusLabel, type SentProbe } from './inspector';
+import { Inspector, type SentProbe } from './inspector';
+import { evaluateAssertions, type Assertion } from './assertions';
+import { mergeAttachments, type AttachmentGroup } from './attachments';
+import { History, SavedCases, type ChangeLibrary } from './library';
+import { Assertions, Attachments } from './probe-options';
+import { addHistory, emptyLibrary, parseLibrary, recordHistory, serializeLibrary,
+    type Library, type RequestDraft } from './storage';
 import { METHODS, idempotencyKey, prepareProbe, type FieldRow } from './request';
 import 'uikit/dist/css/uikit.min.css';
 import '../scss/tester.scss';
@@ -11,38 +17,83 @@ function emptyRow(): FieldRow {
     return { name: '', value: '', enabled: true };
 }
 
+const storageKey = `rest-tester-library-${encodeURIComponent(bootstrap.identity.id)}`;
+
+function readLibrary(): Library {
+    const stored = localStorage.getItem(storageKey);
+
+    return stored === null ? emptyLibrary() : parseLibrary(stored);
+}
+
 function Composer() {
     const [method, setMethod] = useState('GET');
     const [url, setUrl] = useState('');
     const [query, setQuery] = useState<FieldRow[]>([]);
     const [headers, setHeaders] = useState<FieldRow[]>([emptyRow()]);
     const [payload, setPayload] = useState('');
+    const [assertions, setAssertions] = useState<Assertion[]>([]);
+    const [attachments, setAttachments] = useState<AttachmentGroup[]>([]);
+    const [results, setResults] = useState<ReturnType<typeof evaluateAssertions>>([]);
     const [sending, setSending] = useState(false);
-    const [alert, setAlert] = useState<string | null>(null);
+    const [initial] = useState(() => {
+        try {
+            return { library: readLibrary(), error: null };
+        } catch {
+            return { library: emptyLibrary(), error: 'Could not read the browser library.' };
+        }
+    });
+    const [alert, setAlert] = useState<string | null>(initial.error);
     const [sent, setSent] = useState<SentProbe | null>(null);
-    // shortcut: this visit only, R05 persists history
-    const [history, setHistory] = useState<SentProbe[]>([]);
+    const [library, setLibrary] = useState(initial.library);
     const [panel, setPanel] = useState<'response' | 'request'>('response');
     const [side, setSide] = useState<'history' | 'cases' | 'debug'>('history');
     const nextId = useRef(1);
+    const pending = useRef(false);
     const bodyless = method === 'GET' || method === 'DELETE';
+    const draft = { method, url, query, headers, payload, assertions, attachments };
 
-    async function onSubmit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        setAlert(null);
-        let prepared;
+    const changeLibrary: ChangeLibrary = (update) => {
         try {
-            prepared = prepareProbe({ method, url, query, headers, payload });
+            const current = readLibrary();
+            const changed = update(current);
+            if (changed === current) return false;
+            const serialized = serializeLibrary(changed);
+            localStorage.setItem(storageKey, serialized);
+            setLibrary(changed);
+
+            return true;
         } catch (error) {
-            notify(error instanceof Error ? error.message : 'Could not build the request.');
-            return;
+            notify(error instanceof Error && error.name !== 'QuotaExceededError' && error.name !== 'SecurityError'
+                ? error.message : 'Could not write to browser storage.');
+
+            return false;
         }
+    };
+
+    function loadDraft(saved: RequestDraft) {
+        setMethod(saved.method);
+        setUrl(saved.url);
+        setQuery(saved.query);
+        setHeaders(saved.headers);
+        setPayload(saved.payload);
+        setAssertions(saved.assertions);
+        setAttachments(saved.attachments);
+        setAlert(null);
+    }
+
+    async function send(input: RequestDraft) {
+        if (pending.current) return;
+        pending.current = true;
+        setAlert(null);
         const notice = UIkit.notification({
             message: 'Sending…', status: 'primary', timeout: 0, pos: 'bottom-right',
         });
         setSending(true);
-        const started = performance.now();
         try {
+            const data = input.method === 'GET' || input.method === 'DELETE'
+                ? input.payload : await mergeAttachments(input.payload, input.attachments);
+            const prepared = prepareProbe({ ...input, payload: data });
+            const started = performance.now();
             const sentHeaders = applySessionHeaders(new Headers(prepared.init.headers));
             const response = await hostFetch(prepared.path, { ...prepared.init, headers: sentHeaders });
             const body = await response.text();
@@ -63,12 +114,16 @@ function Composer() {
             };
             nextId.current += 1;
             setSent(probe);
-            setHistory((current) => [probe, ...current]);
+            setResults(evaluateAssertions(input.assertions, probe.status, body));
+            changeLibrary((current) => ({
+                ...current, history: addHistory(current.history, recordHistory(probe, input, bootstrap.identity)),
+            }));
             setPanel('response');
         } catch (error) {
             notify(error instanceof Error ? error.message : 'The request failed.');
         } finally {
             notice.close();
+            pending.current = false;
             setSending(false);
         }
     }
@@ -96,7 +151,10 @@ function Composer() {
                     title="Session switching is not available." />
             </div>
             <div className="rt-columns">
-                <form onSubmit={onSubmit} aria-label="Request composer">
+                <form onSubmit={(event) => {
+                    event.preventDefault();
+                    void send(draft);
+                }} aria-label="Request composer">
                     <div className="rt-pair">
                         <div>
                             <label className="rt-label" htmlFor="rest-tester-method">HTTP Method</label>
@@ -126,10 +184,10 @@ function Composer() {
                         </Rows>
                     </Accordion>
                     <Accordion title="Assertions">
-                        <p className="rt-muted">Assertions are not available yet.</p>
+                        <Assertions rows={assertions} onChange={setAssertions} />
                     </Accordion>
                     <Accordion title="File Attachments">
-                        <p className="rt-muted">File attachments are not available yet.</p>
+                        <Attachments groups={attachments} disabled={bodyless} onChange={setAttachments} />
                     </Accordion>
                     <div className="uk-margin-top">
                         <label className="rt-label" htmlFor="rest-tester-payload">JSON Payload</label>
@@ -141,9 +199,17 @@ function Composer() {
                     <button id="rest-tester-send" className="rt-send" disabled={sending}>
                         {sending ? 'SENDING…' : 'SEND REQUEST'}
                     </button>
+                    {results.length > 0 && <div className="uk-margin-small-top" role="status">
+                        <strong>Assertions · {results.filter((result) => result.passed).length}/{results.length} passed</strong>
+                        <ul className="uk-list uk-margin-small-top">
+                            {results.map((result, index) => <li key={index}>
+                                {result.passed ? 'PASS' : 'FAIL'} · {result.label}
+                            </li>)}
+                        </ul>
+                    </div>}
                     <Inspector sent={sent} panel={panel} onPanelChange={setPanel} />
                 </form>
-                <aside aria-label="History">
+                <aside aria-label="Request library">
                     <div className="rt-tabs" role="tablist">
                         <button type="button" role="tab" aria-selected={side === 'history'}
                             className={side === 'history' ? 'is-active' : undefined}
@@ -155,28 +221,15 @@ function Composer() {
                             className={side === 'debug' ? 'is-active' : undefined}
                             onClick={() => setSide('debug')}>DEBUGKIT LOGGER</button>
                     </div>
-                    {side === 'history' ? <>
-                        <div className="rt-history-head">
-                            <span className="rt-muted">Recent requests</span>
-                            <button type="button" className="rt-ghost" disabled={history.length === 0}
-                                onClick={() => setHistory([])}>CLEAR HISTORY</button>
-                        </div>
-                        {history.length === 0 ? <p className="rt-empty">No requests yet.</p> : <ul className="rt-history">
-                            {history.map((item) => <li key={item.id} className="rt-history-item">
-                                <div>
-                                    <strong>{item.method} {item.url}</strong>
-                                    <p className="rt-meta">Request: {item.method} {item.url}</p>
-                                    <p className="rt-meta">{statusLabel(item.status)} · {item.durationMs} ms · {formatSize(item.size)}</p>
-                                    <p className="rt-meta">{bootstrap.identity.displayName}</p>
-                                    <p className="rt-meta">{item.at}</p>
-                                </div>
-                                <button type="button" className="rt-delete" onClick={() => setHistory((current) =>
-                                    current.filter((entry) => entry.id !== item.id))}>DELETE</button>
-                            </li>)}
-                        </ul>}
-                    </> : <p className="rt-empty">
-                        {side === 'cases' ? 'Saved cases are not available yet.' : 'DebugKit logging is not available yet.'}
-                    </p>}
+                    {side === 'history' && <History items={library.history} change={changeLibrary} onLoad={(item) => {
+                        loadDraft(item.draft);
+                        setSent({ ...item, id: nextId.current++ });
+                        setResults([]);
+                        setPanel('response');
+                    }} />}
+                    {side === 'cases' && <SavedCases library={library} draft={draft} sending={sending}
+                        change={changeLibrary} onLoad={loadDraft} onRun={(saved) => void send(saved)} onError={notify} />}
+                    {side === 'debug' && <p className="rt-empty">DebugKit logging is not available yet.</p>}
                 </aside>
             </div>
         </>
