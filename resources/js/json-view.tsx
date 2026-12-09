@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { useState } from 'react';
 
 export function JsonView({ text }: { text: string }) {
@@ -32,7 +33,7 @@ function JsonBranch({ open, close, entries }: {
         <div className={expanded ? 'rt-json-branch is-open' : 'rt-json-branch'}>
             <div className="rt-json-line">
                 <button type="button" className="rt-json-toggle" aria-expanded={expanded}
-                    aria-label={expanded ? 'Collapse' : 'Expand'} onClick={() => setExpanded(!expanded)} />
+                    aria-label={expanded ? t('Collapse') : t('Expand')} onClick={() => setExpanded(!expanded)} />
                 <span>{open}</span>
                 {expanded ? null : <span className="rt-json-fold"> … {close}</span>}
             </div>

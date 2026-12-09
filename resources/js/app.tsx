@@ -1,3 +1,4 @@
+import { locale, t } from './i18n';
 import { useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import UIkit from 'uikit';
@@ -39,7 +40,7 @@ function Composer() {
         try {
             return { library: readLibrary(), error: null };
         } catch {
-            return { library: emptyLibrary(), error: 'Could not read the browser library.' };
+            return { library: emptyLibrary(), error: t('Could not read the browser library.') };
         }
     });
     const [alert, setAlert] = useState<string | null>(initial.error);
@@ -47,6 +48,7 @@ function Composer() {
     const [library, setLibrary] = useState(initial.library);
     const [panel, setPanel] = useState<'response' | 'request'>('response');
     const [side, setSide] = useState<'history' | 'cases' | 'debug'>('history');
+    const [debugKitId, setDebugKitId] = useState<string | null>(null);
     const nextId = useRef(1);
     const pending = useRef(false);
     const bodyless = method === 'GET' || method === 'DELETE';
@@ -86,7 +88,7 @@ function Composer() {
         pending.current = true;
         setAlert(null);
         const notice = UIkit.notification({
-            message: 'Sending…', status: 'primary', timeout: 0, pos: 'bottom-right',
+            message: t('Sending…'), status: 'primary', timeout: 0, pos: 'bottom-right',
         });
         setSending(true);
         try {
@@ -114,6 +116,9 @@ function Composer() {
             };
             nextId.current += 1;
             setSent(probe);
+            const requestId = response.headers.get('X-DEBUGKIT-ID');
+            setDebugKitId(requestId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId)
+                ? requestId : null);
             setResults(evaluateAssertions(input.assertions, probe.status, body));
             changeLibrary((current) => ({
                 ...current, history: addHistory(current.history, recordHistory(probe, input, bootstrap.identity)),
@@ -129,35 +134,39 @@ function Composer() {
     }
 
     function notify(message: string) {
-        setAlert(message);
+        const localized = t(message);
+        setAlert(localized);
         const text = document.createElement('span');
-        text.textContent = message;
+        text.textContent = localized;
         UIkit.notification({ message: text.innerHTML, status: 'danger', timeout: 5000, pos: 'bottom-right' });
     }
 
     return (
         <>
             <div className="rt-top">
-                <h1>RESTful API Tester</h1>
-                <nav className="rt-nav" aria-label="Host navigation">
-                    <a href={bootstrap.urls.admin}>Back to admin</a>
-                    <a href={bootstrap.urls.logout}>Log out</a>
+                <h1>{t('RESTful API Tester')}</h1>
+                <nav className="rt-nav" aria-label={t('Host navigation')}>
+                    <a href={bootstrap.urls.admin}>{t('Back to admin')}</a>
+                    <a href={bootstrap.urls.logout}>{t('Log out')}</a>
                 </nav>
             </div>
             <div className="rt-session">
-                <span className="rt-badge">DEBUG SESSION</span>
-                <span className="rt-session-active">Active: {bootstrap.identity.displayName}</span>
-                <input readOnly aria-label="Search user to switch session" placeholder="Search user to switch session..."
-                    title="Session switching is not available." />
+                <span className="rt-session-active">{t('Current user: {name}', {
+                    name: bootstrap.identity.displayName,
+                })}</span>
+                <nav className="rt-nav uk-margin-auto-left" aria-label={t('Language')}>
+                    <a href="?_locale=en_US" lang="en" aria-current={locale === 'en-US' ? 'true' : undefined}>English</a>
+                    <a href="?_locale=id_ID" lang="id" aria-current={locale === 'id-ID' ? 'true' : undefined}>Indonesia</a>
+                </nav>
             </div>
             <div className="rt-columns">
                 <form onSubmit={(event) => {
                     event.preventDefault();
                     void send(draft);
-                }} aria-label="Request composer">
+                }} aria-label={t('Request composer')}>
                     <div className="rt-pair">
                         <div>
-                            <label className="rt-label" htmlFor="rest-tester-method">HTTP Method</label>
+                            <label className="rt-label" htmlFor="rest-tester-method">{t('HTTP Method')}</label>
                             <select id="rest-tester-method" className="rt-field" value={method}
                                 onChange={(event) => setMethod(event.target.value)}>
                                 {METHODS.map((item) =>
@@ -165,61 +174,63 @@ function Composer() {
                             </select>
                         </div>
                         <div>
-                            <label className="rt-label" htmlFor="rest-tester-url">Relative URL</label>
+                            <label className="rt-label" htmlFor="rest-tester-url">{t('Relative URL')}</label>
                             <input id="rest-tester-url" className="rt-field" value={url} required
                                 placeholder="/api/example" onChange={(event) => setUrl(event.target.value)} />
                         </div>
                     </div>
-                    <Accordion title="Query Parameters">
-                        <Rows legend="Query" rows={query} onChange={setQuery} addLabel="ADD PARAMETER" />
+                    <Accordion title={t('Query Parameters')}>
+                        <Rows legend={t('Query')} rows={query} onChange={setQuery} addLabel={t('ADD PARAMETER')} />
                     </Accordion>
-                    <Accordion title="Custom Headers" initialOpen>
-                        <p className="rt-note">Global headers (X-CSRF-Token, X-AppName) are always sent. Rows below merge or override per request.</p>
-                        <Rows legend="Headers" rows={headers} onChange={setHeaders} addLabel="ADD HEADER"
-                            placeholders={['Key', 'Value']}>
+                    <Accordion title={t('Custom Headers')} initialOpen>
+                        <p className="rt-note">{t('Global headers (X-CSRF-Token, X-AppName) are always sent. Rows below merge or override per request.')}</p>
+                        <Rows legend={t('Headers')} rows={headers} onChange={setHeaders} addLabel={t('ADD HEADER')}
+                            placeholders={[t('Key'), t('Value')]}>
                             <button type="button" className="rt-key" onClick={() => setHeaders((current) =>
                                 withIdempotencyKey(current, idempotencyKey()))}>
-                                GENERATE IDEMPOTENCY KEY
+                                {t('GENERATE IDEMPOTENCY KEY')}
                             </button>
                         </Rows>
                     </Accordion>
-                    <Accordion title="Assertions">
+                    <Accordion title={t('Assertions')}>
                         <Assertions rows={assertions} onChange={setAssertions} />
                     </Accordion>
-                    <Accordion title="File Attachments">
+                    <Accordion title={t('File Attachments')}>
                         <Attachments groups={attachments} disabled={bodyless} onChange={setAttachments} />
                     </Accordion>
                     <div className="uk-margin-top">
-                        <label className="rt-label" htmlFor="rest-tester-payload">JSON Payload</label>
+                        <label className="rt-label" htmlFor="rest-tester-payload">{t('JSON Payload')}</label>
                         <LineEditor id="rest-tester-payload" value={payload} disabled={bodyless}
                             onChange={setPayload} />
-                        {bodyless ? <p className="rt-hint">GET and DELETE send no body.</p> : null}
+                        {bodyless ? <p className="rt-hint">{t('GET and DELETE send no body.')}</p> : null}
                     </div>
                     <p className="rt-alert" role="alert">{alert}</p>
                     <button id="rest-tester-send" className="rt-send" disabled={sending}>
-                        {sending ? 'SENDING…' : 'SEND REQUEST'}
+                        {sending ? t('SENDING…') : t('SEND REQUEST')}
                     </button>
                     {results.length > 0 && <div className="uk-margin-small-top" role="status">
-                        <strong>Assertions · {results.filter((result) => result.passed).length}/{results.length} passed</strong>
+                        <strong>{t('Assertions · {passed}/{total} passed', {
+                            passed: results.filter((result) => result.passed).length, total: results.length,
+                        })}</strong>
                         <ul className="uk-list uk-margin-small-top">
                             {results.map((result, index) => <li key={index}>
-                                {result.passed ? 'PASS' : 'FAIL'} · {result.label}
+                                {result.passed ? t('PASS') : t('FAIL')} · {result.label}
                             </li>)}
                         </ul>
                     </div>}
                     <Inspector sent={sent} panel={panel} onPanelChange={setPanel} />
                 </form>
-                <aside aria-label="Request library">
+                <aside aria-label={t('Request library')}>
                     <div className="rt-tabs" role="tablist">
                         <button type="button" role="tab" aria-selected={side === 'history'}
                             className={side === 'history' ? 'is-active' : undefined}
-                            onClick={() => setSide('history')}>HISTORY</button>
+                            onClick={() => setSide('history')}>{t('HISTORY')}</button>
                         <button type="button" role="tab" aria-selected={side === 'cases'}
                             className={side === 'cases' ? 'is-active' : undefined}
-                            onClick={() => setSide('cases')}>SAVED CASES</button>
-                        <button type="button" role="tab" aria-selected={side === 'debug'}
+                            onClick={() => setSide('cases')}>{t('SAVED CASES')}</button>
+                        {bootstrap.debugKitRequestUrl && <button type="button" role="tab" aria-selected={side === 'debug'}
                             className={side === 'debug' ? 'is-active' : undefined}
-                            onClick={() => setSide('debug')}>DEBUGKIT LOGGER</button>
+                            onClick={() => setSide('debug')}>{t('DEBUGKIT LOGGER')}</button>}
                     </div>
                     {side === 'history' && <History items={library.history} change={changeLibrary} onLoad={(item) => {
                         loadDraft(item.draft);
@@ -229,7 +240,11 @@ function Composer() {
                     }} />}
                     {side === 'cases' && <SavedCases library={library} draft={draft} sending={sending}
                         change={changeLibrary} onLoad={loadDraft} onRun={(saved) => void send(saved)} onError={notify} />}
-                    {side === 'debug' && <p className="rt-empty">DebugKit logging is not available yet.</p>}
+                    {side === 'debug' && bootstrap.debugKitRequestUrl && <p className="rt-empty">
+                        {debugKitId ? <a href={bootstrap.debugKitRequestUrl.replace('__request_id__', debugKitId)}
+                            target="_blank" rel="noopener noreferrer">{t('Open request in DebugKit')}</a>
+                            : t('No DebugKit record for the latest probe.')}
+                    </p>}
                 </aside>
             </div>
         </>
@@ -292,16 +307,16 @@ function Rows({ legend, rows, onChange, addLabel, placeholders, children }: {
     return <>
         {rows.map((row, index) =>
             <div key={index} className="rt-row">
-                <input type="checkbox" checked={row.enabled} aria-label={`${legend} row ${index + 1} enabled`}
+                <input type="checkbox" checked={row.enabled} aria-label={t('{section} row {number} enabled', { section: legend, number: index + 1 })}
                     onChange={(event) => update(index, { enabled: event.target.checked })} />
-                <input className="rt-field" aria-label={`${legend} row ${index + 1} name`} value={row.name}
+                <input className="rt-field" aria-label={t('{section} row {number} name', { section: legend, number: index + 1 })} value={row.name}
                     placeholder={placeholders?.[0]}
                     onChange={(event) => update(index, { name: event.target.value })} />
-                <input className="rt-field" aria-label={`${legend} row ${index + 1} value`} value={row.value}
+                <input className="rt-field" aria-label={t('{section} row {number} value', { section: legend, number: index + 1 })} value={row.value}
                     placeholder={placeholders?.[1]}
                     onChange={(event) => update(index, { value: event.target.value })} />
                 <button type="button" className="rt-text-btn" onClick={() => onChange(rows.filter((_, rowIndex) =>
-                    rowIndex !== index))}>REMOVE</button>
+                    rowIndex !== index))}>{t('REMOVE')}</button>
             </div>)}
         <div className="rt-row-actions">
             <button type="button" className="rt-link" onClick={() => onChange([...rows, emptyRow()])}>+ {addLabel}</button>

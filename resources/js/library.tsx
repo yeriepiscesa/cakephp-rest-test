@@ -1,3 +1,4 @@
+import { t, locale } from './i18n';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { formatSize, statusLabel } from './inspector';
 import { caseName, mergeCases, mergeHistory, parseLibrary, sanitizeDraft, serializeLibrary,
@@ -18,36 +19,36 @@ export function History({ items, change, onLoad }: {
 
     return <>
         <div className="rt-history-head">
-            <span className="rt-muted">Recent requests</span>
+            <span className="rt-muted">{t('Recent requests')}</span>
             <button type="button" className="rt-ghost" disabled={items.length === 0} onClick={() => {
-                if (window.confirm('Clear all request history?') && change((library) => ({ ...library, history: [] }))) {
+                if (window.confirm(t('Clear all request history?')) && change((library) => ({ ...library, history: [] }))) {
                     setPage(0);
                 }
-            }}>Clear history</button>
+            }}>{t('Clear history')}</button>
         </div>
-        {items.length === 0 ? <p className="rt-empty">No requests yet.</p> : <ul className="rt-history">
+        {items.length === 0 ? <p className="rt-empty">{t('No requests yet.')}</p> : <ul className="rt-history">
             {items.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map((item) =>
                 <li key={item.id} className="rt-history-item">
                     <div>
                         <strong>{item.method} {item.url}</strong>
                         <p className="rt-meta">{statusLabel(item.status)} · {item.durationMs} ms · {formatSize(item.size)}</p>
                         <p className="rt-meta">{item.user.displayName}</p>
-                        <time className="rt-meta" dateTime={item.at}>{new Date(item.at).toLocaleString()}</time>
+                        <time className="rt-meta" dateTime={item.at}>{new Date(item.at).toLocaleString(locale)}</time>
                     </div>
                     <div className="rt-row-actions">
-                        <button type="button" className="rt-link" onClick={() => onLoad(item)}>Load</button>
+                        <button type="button" className="rt-link" onClick={() => onLoad(item)}>{t('Load')}</button>
                         <button type="button" className="rt-delete" onClick={() => change((library) => ({
                             ...library, history: library.history.filter((entry) => entry.id !== item.id),
-                        }))}>Delete</button>
+                        }))}>{t('Delete')}</button>
                     </div>
                 </li>)}
         </ul>}
-        {lastPage > 0 && <nav className="rt-row-actions uk-margin-small-top" aria-label="History pages">
+        {lastPage > 0 && <nav className="rt-row-actions uk-margin-small-top" aria-label={t('History pages')}>
             <button type="button" className="rt-link" disabled={currentPage === 0}
-                onClick={() => setPage(currentPage - 1)}>Previous</button>
-            <span className="rt-meta">Page {currentPage + 1} of {lastPage + 1}</span>
+                onClick={() => setPage(currentPage - 1)}>{t('Previous')}</button>
+            <span className="rt-meta">{t('Page {current} of {total}', { current: currentPage + 1, total: lastPage + 1 })}</span>
             <button type="button" className="rt-link" disabled={currentPage === lastPage}
-                onClick={() => setPage(currentPage + 1)}>Next</button>
+                onClick={() => setPage(currentPage + 1)}>{t('Next')}</button>
         </nav>}
     </>;
 }
@@ -70,12 +71,12 @@ export function SavedCases({ library, draft, sending, change, onLoad, onRun, onE
         if (change((current) => {
             const item = { name: caseName(name), draft: sanitizeDraft(draft) };
             if (current.cases.some((entry) => entry.name === item.name) &&
-                !window.confirm(`Overwrite case "${item.name}"?`)) return current;
+                !window.confirm(t('Overwrite case "{name}"?', { name: item.name }))) return current;
 
             return { ...current, cases: mergeCases(current.cases, [item], true) };
         })) {
             setName(caseName(name));
-            setMessage('Case saved.');
+            setMessage(t('Case saved.'));
         }
     }
 
@@ -89,16 +90,16 @@ export function SavedCases({ library, draft, sending, change, onLoad, onRun, onE
             const saved = change((current) => {
                 const names = new Set(current.cases.map((item) => item.name));
                 const conflict = incoming.cases.some((item) => names.has(item.name));
-                const overwrite = conflict && window.confirm('Replace saved cases with matching names? Cancel keeps your existing cases.');
+                const overwrite = conflict && window.confirm(t('Replace saved cases with matching names? Cancel keeps your existing cases.'));
                 return {
                     version: 1,
                     cases: mergeCases(current.cases, incoming.cases, overwrite),
                     history: mergeHistory(current.history, incoming.history),
                 };
             });
-            if (saved) setMessage('Library imported.');
+            if (saved) setMessage(t('Library imported.'));
         } catch (error) {
-            onError(error instanceof Error ? error.message : 'Could not read the library file.');
+            onError(error instanceof Error ? error.message : t('Could not read the library file.'));
         }
     }
 
@@ -112,25 +113,25 @@ export function SavedCases({ library, draft, sending, change, onLoad, onRun, onE
     }
 
     return <>
-        <label className="rt-label uk-margin-small-top" htmlFor="rest-tester-case-name">Case name</label>
+        <label className="rt-label uk-margin-small-top" htmlFor="rest-tester-case-name">{t('Case name')}</label>
         <input id="rest-tester-case-name" className="rt-field" value={name}
             onChange={(event) => setName(event.target.value)} />
-        <p className="rt-hint">Saved cases redact secrets and require you to select files again.</p>
+        <p className="rt-hint">{t('Saved cases redact secrets and require you to select files again.')}</p>
         <div className="rt-row-actions">
             <button type="button" className="rt-link" disabled={!name.trim() || !draft.url.trim()}
-                onClick={save}>Save case</button>
+                onClick={save}>{t('Save case')}</button>
             <button type="button" className="rt-link" disabled={library.cases.length === 0} onClick={() => {
-                if (window.confirm('Clear all saved cases?') && change((current) => ({ ...current, cases: [] }))) {
-                    setMessage('Cases cleared.');
+                if (window.confirm(t('Clear all saved cases?')) && change((current) => ({ ...current, cases: [] }))) {
+                    setMessage(t('Cases cleared.'));
                 }
-            }}>Clear cases</button>
-            <button type="button" className="rt-link" onClick={exportFile}>Export library</button>
-            <button type="button" className="rt-link" onClick={() => input.current?.click()}>Import library</button>
-            <input ref={input} type="file" aria-label="Library file" accept=".json,application/json" hidden
+            }}>{t('Clear cases')}</button>
+            <button type="button" className="rt-link" onClick={exportFile}>{t('Export library')}</button>
+            <button type="button" className="rt-link" onClick={() => input.current?.click()}>{t('Import library')}</button>
+            <input ref={input} type="file" aria-label={t('Library file')} accept=".json,application/json" hidden
                 onChange={(event) => void importFile(event)} />
         </div>
         <p className="rt-meta" role="status">{message}</p>
-        {library.cases.length === 0 ? <p className="rt-empty">No saved cases.</p> : <ul className="rt-history">
+        {library.cases.length === 0 ? <p className="rt-empty">{t('No saved cases.')}</p> : <ul className="rt-history">
             {library.cases.map((item) => <li key={item.name} className="rt-history-item">
                 <div>
                     <strong>{item.name}</strong>
@@ -140,13 +141,13 @@ export function SavedCases({ library, draft, sending, change, onLoad, onRun, onE
                     <button type="button" className="rt-link" onClick={() => {
                         onLoad(item.draft);
                         setName(item.name);
-                        setMessage('Case loaded.');
-                    }}>Load</button>
+                        setMessage(t('Case loaded.'));
+                    }}>{t('Load')}</button>
                     <button type="button" className="rt-link" disabled={sending}
-                        onClick={() => onRun(item.draft)}>Run</button>
+                        onClick={() => onRun(item.draft)}>{t('Run')}</button>
                     <button type="button" className="rt-delete" onClick={() => change((current) => ({
                         ...current, cases: current.cases.filter((entry) => entry.name !== item.name),
-                    }))}>Delete</button>
+                    }))}>{t('Delete')}</button>
                 </div>
             </li>)}
         </ul>}

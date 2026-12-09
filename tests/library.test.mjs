@@ -7,7 +7,7 @@ const require = createRequire(new URL('../../../resources/cakephp-rest-test/pack
 const { buildSync } = require('esbuild');
 const { outputFiles: [bundle] } = buildSync({
     stdin: {
-        contents: ['storage', 'assertions', 'attachments'].map((name) => `export * from './${name}';`).join('\n'),
+        contents: ['storage', 'assertions', 'attachments', 'i18n'].map((name) => `export * from './${name}';`).join('\n'),
         resolveDir: fileURLToPath(new URL('../resources/js', import.meta.url)),
     },
     bundle: true,
@@ -16,7 +16,7 @@ const { outputFiles: [bundle] } = buildSync({
     write: false,
 });
 const { addHistory, BODY_LIMIT, emptyLibrary, evaluateAssertions, HISTORY_LIMIT, mergeAttachments, mergeCases,
-    mergeHistory, parseLibrary, recordHistory, serializeLibrary } =
+    mergeHistory, parseLibrary, recordHistory, serializeLibrary, translate } =
     await import(`data:text/javascript;base64,${Buffer.from(bundle.contents).toString('base64')}`);
 
 const draft = {
@@ -139,4 +139,11 @@ test('merge conflicts keep existing cases without confirmation and add nonconfli
     ] })).cases;
     assert.deepEqual(mergeCases(current, incoming, false), [...current, incoming[1]]);
     assert.deepEqual(mergeCases(current, incoming, true), incoming);
+});
+
+test('tester messages default to English and fall back to their source when missing', () => {
+    assert.equal(translate('en-US', 'Save case'), 'Save case');
+    assert.equal(translate('id-ID', 'Save case'), 'Simpan kasus');
+    assert.equal(translate('id-ID', 'Page {current} of {total}', { current: 2, total: 3 }), 'Halaman 2 dari 3');
+    assert.equal(translate('id-ID', 'Untranslated {name}', { name: 'example' }), 'Untranslated example');
 });

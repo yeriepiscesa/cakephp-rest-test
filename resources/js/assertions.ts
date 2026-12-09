@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 export const ASSERTION_TYPES = ['statusEquals', 'jsonPathExists', 'jsonPathEquals'] as const;
 
 export interface Assertion {
@@ -37,10 +39,10 @@ export function evaluateAssertions(assertions: Assertion[], status: number, body
 
     return assertions.map(({ type, path, expected }) => {
         if (type === 'statusEquals') {
-            return { label: `Status equals ${expected}`, passed: /^\d{3}$/.test(expected.trim()) && status === Number(expected) };
+            return { label: t('Status equals {expected}', { expected }), passed: /^\d{3}$/.test(expected.trim()) && status === Number(expected) };
         }
 
-        const label = type === 'jsonPathExists' ? `${path} exists` : `${path} equals expected JSON`;
+        const label = type === 'jsonPathExists' ? t('{path} exists', { path }) : t('{path} equals expected JSON', { path });
         const segments = pathSegments(path);
         let actual = json;
         for (const key of segments ?? []) {

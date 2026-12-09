@@ -56,11 +56,26 @@ final class PageTest extends TestCase
         $this->assertResponseOk();
         $this->assertResponseContains('rest-tester-bootstrap');
         $this->assertResponseContains('csrfToken');
+        $this->assertResponseContains('<html lang="en-US">');
+        $this->assertResponseContains('<title>RESTful API Tester</title>');
         $this->assertResponseContains('/cakephp-rest-test/assets/app-');
         $this->assertResponseNotContains('never-export-this');
         $this->assertResponseNotContains('<script>alert(1)</script>');
         $this->assertResponseNotContains('uikit-admin');
         $this->assertResponseNotContains('id="sidebar"');
+    }
+
+    public function testIndonesianHostLocaleIsUsed(): void
+    {
+        $this->session([
+            'Auth' => ['id' => 'test', 'role' => 'superadmin'],
+            'App' => ['locale' => 'id_ID'],
+        ]);
+        $this->get('/admin/rest-tester');
+        $this->assertResponseOk();
+        $this->assertResponseContains('<html lang="id-ID">');
+        $this->assertResponseContains('<title>Penguji API REST</title>');
+        $this->assertResponseContains('Penguji API REST memerlukan JavaScript.');
     }
 
     public function testDisabledSuperadminIsForbidden(): void
@@ -97,5 +112,6 @@ final class PageTest extends TestCase
         $this->assertResponseContains('http://localhost:3001/');
         $this->assertResponseContains('resources/js/app.tsx');
         $this->assertResponseContains('@vite/client');
+        $this->assertResponseContains('"debugKitRequestUrl":null');
     }
 }

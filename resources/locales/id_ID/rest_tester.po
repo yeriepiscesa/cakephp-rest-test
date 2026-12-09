@@ -4,3 +4,9 @@ msgstr ""
 
 msgid "REST Tester"
 msgstr "REST Tester"
+
+msgid "RESTful API Tester"
+msgstr "Penguji API REST"
+
+msgid "REST Tester requires JavaScript."
+msgstr "Penguji API REST memerlukan JavaScript."

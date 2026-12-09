@@ -7,6 +7,7 @@ use Authorization\Exception\MissingIdentityException;
 use BusinessUsers\Authorization\PlatformUserAuthorization;
 use Cake\Controller\Controller;
 use Cake\Core\Configure;
+use Cake\Core\Plugin;
 use Cake\I18n\I18n;
 use Cake\Routing\Router;
 use CakeDC\Users\Middleware\UnauthorizedHandler\DefaultRedirectHandler;
@@ -42,6 +43,10 @@ final class TesterController extends Controller
             'appName' => Configure::read('RestTester.appName'),
             'locale' => I18n::getLocale(),
             'enabled' => $enabled,
+            'debugKitRequestUrl' => Configure::read('debug') && Plugin::isLoaded('DebugKit')
+                ? Router::url(['plugin' => 'DebugKit', 'prefix' => false,
+                    'controller' => 'Requests', 'action' => 'view', '__request_id__'])
+                : null,
             'urls' => [
                 'admin' => Router::url(['plugin' => false, 'prefix' => 'Admin',
                     'controller' => 'Dashboard', 'action' => 'index']),

@@ -4,6 +4,7 @@ export interface Bootstrap {
     appName: string | null;
     locale: string;
     enabled: boolean;
+    debugKitRequestUrl: string | null;
     urls: { admin: string; logout: string };
 }
 

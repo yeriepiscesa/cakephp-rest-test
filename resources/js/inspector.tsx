@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { useRef, useState } from 'react';
 import { JsonView } from './json-view';
 import { HTML_EXCERPT_LENGTH, htmlPreviewDocument, responseFormat } from './response-preview';
@@ -40,20 +41,20 @@ export function Inspector({ sent, panel, onPanelChange }: {
         ].join('\n');
         try {
             await navigator.clipboard.writeText(text);
-            setCopyFeedback({ id: sent.id, panel, message: response ? 'Response copied.' : 'Request copied.' });
+            setCopyFeedback({ id: sent.id, panel, message: response ? t('Response copied.') : t('Request copied.') });
         } catch {
-            setCopyFeedback({ id: sent.id, panel, message: 'Could not copy to the clipboard.' });
+            setCopyFeedback({ id: sent.id, panel, message: t('Could not copy to the clipboard.') });
         }
     }
 
     const content = <>
-        <div className="rt-tabs" role="group" aria-label="Inspector view">
+        <div className="rt-tabs" role="group" aria-label={t('Inspector view')}>
             <button type="button" aria-pressed={response} className={response ? 'is-active' : undefined}
-                onClick={() => onPanelChange('response')}>Response</button>
+                onClick={() => onPanelChange('response')}>{t('Response')}</button>
             <button type="button" aria-pressed={!response} className={!response ? 'is-active' : undefined}
-                onClick={() => onPanelChange('request')}>Request</button>
+                onClick={() => onPanelChange('request')}>{t('Request')}</button>
             <button type="button" className="rt-ghost" disabled={!sent || (response && sent.body === '')}
-                onClick={() => void copy()}>{response ? 'Copy response' : 'Copy request'}</button>
+                onClick={() => void copy()}>{response ? t('Copy response') : t('Copy request')}</button>
         </div>
         <div role="status" className="rt-copy-feedback">
             {copyFeedback && copyFeedback.id === sent?.id && copyFeedback.panel === panel ? copyFeedback.message : null}
@@ -70,20 +71,20 @@ export function Inspector({ sent, panel, onPanelChange }: {
                 <pre className="rt-body">{requestHeaders}</pre>
                 {sent.requestBody && <pre className="rt-body uk-margin-small-top">{sent.requestBody}</pre>}
             </div>}
-        </> : <p className="rt-empty">No request sent.</p>}
+        </> : <p className="rt-empty">{t('No request sent.')}</p>}
     </>;
 
     return (
-        <section className="rt-result" aria-label="Result inspector">
+        <section className="rt-result" aria-label={t('Result inspector')}>
             <button type="button" className="rt-fullscreen" aria-haspopup="dialog" onClick={() => {
                 dialog.current?.showModal();
                 setFull(true);
-            }}>Fullscreen</button>
+            }}>{t('Fullscreen')}</button>
             {!full && content}
-            <dialog ref={dialog} className="rt-inspector-dialog" aria-label="Fullscreen result inspector"
+            <dialog ref={dialog} className="rt-inspector-dialog" aria-label={t('Fullscreen result inspector')}
                 onClose={() => setFull(false)}>
                 <button type="button" className="rt-fullscreen" autoFocus
-                    onClick={() => dialog.current?.close()}>Close fullscreen</button>
+                    onClick={() => dialog.current?.close()}>{t('Close fullscreen')}</button>
                 {full && content}
             </dialog>
         </section>
@@ -96,28 +97,28 @@ function ResponseBody({ sent, preview, onPreviewChange }: {
     onPreviewChange: (show: boolean) => void;
 }) {
     const format = responseFormat(sent.contentType);
-    if (sent.body === '') return <p className="rt-empty">No response body.</p>;
+    if (sent.body === '') return <p className="rt-empty">{t('No response body.')}</p>;
     if (format === 'json') return <div className="rt-body"><JsonView key={sent.id} text={sent.body} /></div>;
     if (format === 'text') return <pre className="rt-body">{sent.body}</pre>;
 
     return <>
-        <div className="rt-tabs" role="group" aria-label="HTML view">
+        <div className="rt-tabs" role="group" aria-label={t('HTML view')}>
             <button type="button" aria-pressed={!preview} className={!preview ? 'is-active' : undefined}
-                onClick={() => onPreviewChange(false)}>Source</button>
+                onClick={() => onPreviewChange(false)}>{t('Source')}</button>
             <button type="button" aria-pressed={preview} className={preview ? 'is-active' : undefined}
-                onClick={() => onPreviewChange(true)}>Preview</button>
+                onClick={() => onPreviewChange(true)}>{t('Preview')}</button>
         </div>
-        {sent.body.length > HTML_EXCERPT_LENGTH && <p className="rt-hint">Showing an excerpt. Copy response for the full body.</p>}
-        {preview ? <iframe className="rt-html-preview" title="HTML response preview" sandbox=""
+        {sent.body.length > HTML_EXCERPT_LENGTH && <p className="rt-hint">{t('Showing an excerpt. Copy response for the full body.')}</p>}
+        {preview ? <iframe className="rt-html-preview" title={t('HTML response preview')} sandbox=""
             srcDoc={htmlPreviewDocument(sent.body)} /> : <pre className="rt-body">{sent.body.slice(0, HTML_EXCERPT_LENGTH)}</pre>}
     </>;
 }
 
 export function statusLabel(status: number): string {
     const names: Record<number, string> = {
-        200: '200 OK', 201: '201 Created', 204: '204 No Content', 400: '400 Bad Request',
-        401: '401 Unauthorized', 403: '403 Forbidden', 404: '404 Not Found', 422: '422 Unprocessable',
-        500: '500 Server Error',
+        200: t('200 OK'), 201: t('201 Created'), 204: t('204 No Content'), 400: t('400 Bad Request'),
+        401: t('401 Unauthorized'), 403: t('403 Forbidden'), 404: t('404 Not Found'), 422: t('422 Unprocessable'),
+        500: t('500 Server Error'),
     };
 
     return names[status] ?? String(status);

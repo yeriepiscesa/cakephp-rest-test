@@ -9,4 +9,4 @@
     JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR,
 ) ?></script>
 <main id="rest-tester"></main>
-<noscript>REST Tester requires JavaScript.</noscript>
+<noscript><?= h(__d('rest_tester', 'REST Tester requires JavaScript.')) ?></noscript>
